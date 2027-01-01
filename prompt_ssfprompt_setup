@@ -1,7 +1,7 @@
 # vim:ft=zsh
 
 prompt_ssfprompt_help() {
-  print "Slim, simple, fast prompt -- https://gitlab.com/hugoh/zsh-ssfprompt"
+  print "Slim, simple, fast prompt -- https://github.com/hugoh/zsh-ssfprompt"
   # shellcheck disable=SC2028
   print "\nCurrent status:"
   prompt_ssfprompt_help_status
@@ -12,7 +12,11 @@ prompt_ssfprompt_setup() {
   # shellcheck disable=SC2034
   prompt_opts=(cr percent subst)
 
-  # Setup
+  typeset -g _ssfprompt_vcs='' _ssfprompt_vi_indicator=''
+  typeset -gi _ssfprompt_async=0
+  # Errors if the theme is loaded outside `prompt`, e.g. by `prompt -h`
+  prompt_cleanup prompt_ssfprompt_cleanup 2>/dev/null
+
   prompt_ssfprompt_setup_PROMPT
   prompt_ssfprompt_setup_RPROMPT
 
@@ -25,23 +29,31 @@ prompt_ssfprompt_setup() {
 prompt_ssfprompt_setup_PROMPT() {
   # Simple, lean PROMPT
   # shellcheck disable=SC2016,SC2034
-  PROMPT='%B${SSH_CONNECTION:+"%F{blue}%n%F{yellow}@%F{red}%m "}%F{cyan}%(!.%1~.%~)%F{yellow} %F{yellow}%#%f%b '
+  PROMPT='%B${SSH_CONNECTION:+"%F{blue}%n%F{yellow}@%F{red}%m "}%F{cyan}%(!.%1~.%~) %(?.%F{yellow}.%F{red})%#%f%b '
 }
 
 prompt_ssfprompt_setup_RPROMPT() {
-  _ssfprompt_BASE_RPROMPT=''
-  RPROMPT=$_ssfprompt_BASE_RPROMPT
+  # Single quotes matter: with prompt_subst, text placed directly in RPROMPT is
+  # executed, and branch names may contain $(...). Values of variables are not.
+  # shellcheck disable=SC2016,SC2034
+  RPROMPT='${_ssfprompt_vi_indicator}${_ssfprompt_vcs}'
 
-  # VCS info on RPROMPT
-  # Set asynchronously by default
-  autoload -Uz add-zsh-hook
+  autoload -Uz add-zsh-hook vcs_info_hookadd vcs_info_hookdel
   if async 2>/dev/null; then
-    add-zsh-hook precmd prompt_ssfprompt_async_precmd
-  else
-    # shellcheck disable=SC2016
-    RPROMPT+='$(prompt_ssfprompt_vcs_status)'
+    _ssfprompt_async=1
   fi
+  vcs_info_hookdel post-backend ssfprompt-escape-branch
+  vcs_info_hookadd post-backend ssfprompt-escape-branch
+  add-zsh-hook precmd prompt_ssfprompt_precmd
+}
 
+prompt_ssfprompt_cleanup() {
+  add-zsh-hook -d precmd prompt_ssfprompt_precmd
+  vcs_info_hookdel post-backend ssfprompt-escape-branch
+  (( _ssfprompt_async )) && async_stop_worker prompt_ssfprompt_worker
+  if (( $+functions[add-zle-hook-widget] )); then
+    add-zle-hook-widget -d keymap-select prompt_ssfprompt_vi_keymap_select
+  fi
 }
 
 prompt_ssfprompt_vimode_is_enabled() {
@@ -54,10 +66,8 @@ prompt_ssfprompt_vimode_is_enabled() {
 }
 
 prompt_ssfprompt_setup_vimode() {
-  autoload -Uz add-zsh-hook
-  add-zsh-hook precmd prompt_ssfprompt_vi_keymap_select_cursor
-  function zle-keymap-select() { prompt_ssfprompt_vi_keymap_select }
-  zle -N zle-keymap-select
+  autoload -Uz add-zle-hook-widget
+  add-zle-hook-widget keymap-select prompt_ssfprompt_vi_keymap_select
 }
 
 prompt_ssfprompt_help_status() {
@@ -67,8 +77,7 @@ prompt_ssfprompt_help_status() {
     return 1
   else
     print "ssfprompt loaded"
-    # shellcheck disable=SC2154
-    if [[ ${precmd_functions[(I)prompt_ssfprompt_async_precmd]} -gt 0 ]]; then
+    if (( _ssfprompt_async )); then
       print "  async"
     else
       print "  sync"
@@ -82,60 +91,60 @@ prompt_ssfprompt_help_status() {
 }
 
 #
-# VCS status function
+# VCS status
 #
 
 autoload -Uz vcs_info
-prompt_ssfprompt_vcs_status() {
-  vcs_info
-  echo "$vcs_info_msg_0_"
+if (( ! $+functions[prompt_ssfprompt_vcs_status] )); then
+  prompt_ssfprompt_vcs_status() {
+    vcs_info
+    print -r -- "$vcs_info_msg_0_"
+  }
+fi
+
+# Other backends build the branch from `branchformat`, which may hold markup.
++vi-ssfprompt-escape-branch() {
+  if [[ ${hook_com[vcs]} == (git|jj) ]]; then
+    hook_com[branch]=${hook_com[branch]//\%/%%}
+  fi
 }
 
-#
-# Asynchronous vcs_info thanks to mafredri/zsh-async
-#
+prompt_ssfprompt_precmd() {
+  _ssfprompt_vcs=''
+  _ssfprompt_vi_indicator=''
+  if prompt_ssfprompt_vimode_is_enabled; then
+    prompt_ssfprompt_vi_keymap_select_cursor
+  fi
 
-prompt_ssfprompt_async_precmd() {
-  RPROMPT=$_ssfprompt_BASE_RPROMPT
-  # Get vcs_info using the worker; will be updated via the callback
-  async_start_worker "prompt_ssfprompt_worker"
-  async_register_callback "prompt_ssfprompt_worker" prompt_ssfprompt_async_rprompt_render
-  async_job "prompt_ssfprompt_worker" prompt_ssfprompt_async_vcs_info "$PWD"
+  if (( ! _ssfprompt_async )); then
+    _ssfprompt_vcs=$(prompt_ssfprompt_vcs_status)
+    return
+  fi
+
+  # Asynchronous lookup thanks to mafredri/zsh-async. A lookup still running
+  # from the previous prompt may be for another directory, so drop it.
+  async_stop_worker prompt_ssfprompt_worker
+  async_start_worker prompt_ssfprompt_worker
+  async_register_callback prompt_ssfprompt_worker prompt_ssfprompt_async_render
+  async_job prompt_ssfprompt_worker prompt_ssfprompt_async_vcs_status "$PWD"
 }
 
-prompt_ssfprompt_async_vcs_info() {
-  # Return VCS information for current directory
-  cd "$1" || return 1
+prompt_ssfprompt_async_vcs_status() {
+  builtin cd -q -- "$1" || return 1
   prompt_ssfprompt_vcs_status
 }
 
-prompt_ssfprompt_async_rprompt_render() {
-  # Update RPROMPT with the VCS info just received
-  local output="$3"
-  if [[ -n "$output" ]]; then
-    RPROMPT+="$output"
-    # Refresh prompt
+prompt_ssfprompt_async_render() {
+  _ssfprompt_vcs=$3
+  if [[ -n $_ssfprompt_vcs ]]; then
     zle && zle reset-prompt
   fi
-  async_stop_worker "prompt_ssfprompt_worker"
+  async_stop_worker prompt_ssfprompt_worker
 }
 
 #
 # Vim mode indicator
 #
-
-prompt_ssfprompt_vi_keymap_select_rprompt() {
-  local INDICATOR="%F{blue}[N]%f "
-  if [[ $KEYMAP == vicmd ]]; then
-    if [[ $RPROMPT != "$INDICATOR"* ]]; then
-      RPROMPT="$INDICATOR$RPROMPT"
-    fi
-  else
-    if [[ $RPROMPT == "$INDICATOR"* ]]; then
-      RPROMPT="${RPROMPT#$INDICATOR}"
-    fi
-  fi
-}
 
 prompt_ssfprompt_vi_keymap_select_cursor() {
   local -A _ssfprompt_cursor_seq=(
@@ -154,7 +163,11 @@ prompt_ssfprompt_vi_keymap_select_cursor() {
 
 prompt_ssfprompt_vi_keymap_select() {
   prompt_ssfprompt_vi_keymap_select_cursor
-  prompt_ssfprompt_vi_keymap_select_rprompt
+  if [[ $KEYMAP == vicmd ]]; then
+    _ssfprompt_vi_indicator='%F{blue}[N]%f '
+  else
+    _ssfprompt_vi_indicator=''
+  fi
   zle reset-prompt
 }
 
