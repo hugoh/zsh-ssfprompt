@@ -28,6 +28,7 @@ zinit light hugoh/zsh-ssfprompt
 
 ## Requirements
 
+- zsh 5.4 or newer.
 - For asynchronous lookups, you will need to install [zsh-async](https://github.com/mafredri/zsh-async).
 - One Git status module; by default, it uses [zsh's built-in `vcs_info`](https://zsh.sourceforge.io/Doc/Release/User-Contributions.html#Version-Control-Information).
 

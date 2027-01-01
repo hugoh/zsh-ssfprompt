@@ -2,14 +2,12 @@
 
 prompt_ssfprompt_help() {
   print "Slim, simple, fast prompt -- https://github.com/hugoh/zsh-ssfprompt"
-  # shellcheck disable=SC2028
   print "\nCurrent status:"
   prompt_ssfprompt_help_status
 }
 
 prompt_ssfprompt_setup() {
   # Prompt options for promptinit
-  # shellcheck disable=SC2034
   prompt_opts=(cr percent subst)
 
   typeset -g _ssfprompt_vcs='' _ssfprompt_vi_indicator=''
@@ -28,21 +26,18 @@ prompt_ssfprompt_setup() {
 
 prompt_ssfprompt_setup_PROMPT() {
   # Simple, lean PROMPT
-  # shellcheck disable=SC2016,SC2034
   PROMPT='%B${SSH_CONNECTION:+"%F{blue}%n%F{yellow}@%F{red}%m "}%F{cyan}%(!.%1~.%~) %(?.%F{yellow}.%F{red})%#%f%b '
 }
 
 prompt_ssfprompt_setup_RPROMPT() {
   # Single quotes matter: with prompt_subst, text placed directly in RPROMPT is
   # executed, and branch names may contain $(...). Values of variables are not.
-  # shellcheck disable=SC2016,SC2034
   RPROMPT='${_ssfprompt_vi_indicator}${_ssfprompt_vcs}'
 
   autoload -Uz add-zsh-hook vcs_info_hookadd vcs_info_hookdel
-  if async 2>/dev/null; then
+  if (( $+functions[async] )) && async; then
     _ssfprompt_async=1
   fi
-  vcs_info_hookdel post-backend ssfprompt-escape-branch
   vcs_info_hookadd post-backend ssfprompt-escape-branch
   add-zsh-hook precmd prompt_ssfprompt_precmd
 }
@@ -54,15 +49,14 @@ prompt_ssfprompt_cleanup() {
   if (( $+functions[add-zle-hook-widget] )); then
     add-zle-hook-widget -d keymap-select prompt_ssfprompt_vi_keymap_select
   fi
+  if prompt_ssfprompt_vimode_is_enabled; then
+    prompt_ssfprompt_set_cursor 0
+  fi
 }
 
 prompt_ssfprompt_vimode_is_enabled() {
-  local _ssfprompt_vimode
-  if ! zstyle -s ':prompt:ssfprompt' vi-mode _ssfprompt_vimode || [[ "$_ssfprompt_vimode" != (off|false|no|0) ]]; then
-    return 0
-  else
-    return 1
-  fi
+  local vimode
+  ! zstyle -s ':prompt:ssfprompt' vi-mode vimode || [[ $vimode != (off|false|no|0) ]]
 }
 
 prompt_ssfprompt_setup_vimode() {
@@ -71,7 +65,6 @@ prompt_ssfprompt_setup_vimode() {
 }
 
 prompt_ssfprompt_help_status() {
-  # shellcheck disable=SC2154
   if [[ ${prompt_theme[1]} != "ssfprompt" ]]; then
     print "ssfprompt not loaded"
     return 1
@@ -146,18 +139,15 @@ prompt_ssfprompt_async_render() {
 # Vim mode indicator
 #
 
+# Shapes: 0 terminal default, 1 block, 5 bar
+prompt_ssfprompt_set_cursor() {
+  [[ $TERM == dumb ]] || print -n "\e[$1 q"
+}
+
 prompt_ssfprompt_vi_keymap_select_cursor() {
-  local -A _ssfprompt_cursor_seq=(
-    [block]=$'\e[1 q'
-    [caret]=$'\e[5 q'
-  )
-  case $KEYMAP in
-    viins|emacs|main|)
-      print -n "${_ssfprompt_cursor_seq[caret]}"
-      ;;
-    vicmd|visual)
-      print -n "${_ssfprompt_cursor_seq[block]}"
-      ;;
+  case ${KEYMAP:-main} in
+    viins|emacs|main) prompt_ssfprompt_set_cursor 5 ;;
+    vicmd|visual) prompt_ssfprompt_set_cursor 1 ;;
   esac
 }
 
