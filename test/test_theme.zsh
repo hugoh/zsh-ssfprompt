@@ -37,4 +37,26 @@ ask 'false; print -rP -- "$PROMPT"'
 assert_eq "the prompt character is red after a failure" \
   "$([[ $REPLY == *$'\e[31m'[%#]* && $ok_prompt != *$'\e[31m'[%#]* ]] && print yes)" yes
 
+start_shell "$NO_ASYNC; $LOAD; $STATUS"
+ask 'prompt ssfprompt; prompt -p ssfprompt'
+assert_lacks "reloading and previewing print no warnings" "$REPLY" "Not statically registered"
+
+start_shell "$NO_ASYNC; $LOAD; $STATUS; bindkey -v"
+capture $'true\e' 0.8
+assert_contains "vi-mode on: [N] is drawn" "$REPLY" "[N]"
+assert_contains "vi-mode on: the cursor becomes a block" "$REPLY" "^[[1 q"
+
+start_shell "$NO_ASYNC; zstyle ':prompt:ssfprompt' vi-mode off; $LOAD; $STATUS; bindkey -v"
+capture $'true\e\r' 1
+assert_lacks "vi-mode off: [N] is not drawn" "$REPLY" "[N]"
+assert_lacks "vi-mode off: the cursor is left alone" "$REPLY" " q"
+
+start_shell "$NO_ASYNC; $LOAD; $STATUS"
+capture $'prompt off\r'
+assert_contains "switching theme resets the cursor" "$REPLY" "^[[0 q"
+
+start_shell "$NO_ASYNC; $LOAD; $STATUS; TERM=dumb"
+capture $'true\r'
+assert_lacks "dumb terminals get no cursor codes" "$REPLY" " q"
+
 finish
