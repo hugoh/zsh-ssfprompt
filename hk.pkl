@@ -6,6 +6,14 @@ min_hk_version = Base.min_hk_version
 
 local linters = new Mapping<String, Step> {
     ...Base.base
+    ["zsh_syntax"] {
+        glob = List("prompt_ssfprompt_setup", "**/*.zsh")
+        check = "for f in {{ files }}; do zsh -n \"$f\" || exit 1; done"
+    }
+    ["tests"] {
+        check = "mise run test"
+        profiles = List("ci")
+    }
 }
 
 hooks {

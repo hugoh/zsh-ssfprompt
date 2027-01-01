@@ -10,3 +10,7 @@ rumdl = "0.4.4"
 biome = "2.6.12"
 tombi = "1.12.6"
 "github:owenlamont/ryl" = "0.31.0"
+
+[tasks.test]
+description = "Run the prompt tests"
+run = "zsh -f test/run.zsh"

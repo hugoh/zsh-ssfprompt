@@ -20,22 +20,22 @@ autoload -U promptinit && promptinit
 prompt ssfprompt
 ```
 
-If you don't want to do it by hand, you can use a zsh plugin manager, such as [Zplugin](https://github.com/zdharma/zplugin):
+If you don't want to do it by hand, you can use a zsh plugin manager, such as [Zinit](https://github.com/zdharma-continuum/zinit):
 
 ```sh
-zplugin light hugoh/zsh-ssfprompt
+zinit light hugoh/zsh-ssfprompt
 ```
 
 ## Requirements
 
 - For asynchronous lookups, you will need to install [zsh-async](https://github.com/mafredri/zsh-async).
-- One Git status module; by default, it uses [<https://zsh.sourceforge.io/Doc/Release/User-Contributions.html#Version-Control-Information>](zsh's built-in `vcs_info`).
+- One Git status module; by default, it uses [zsh's built-in `vcs_info`](https://zsh.sourceforge.io/Doc/Release/User-Contributions.html#Version-Control-Information).
 
-Again, with Zplugin:
+Again, with Zinit:
 
 ```sh
-zplugin light mafredri/zsh-async
-zplugin light hugoh/zsh-ssfprompt
+zinit light mafredri/zsh-async
+zinit light hugoh/zsh-ssfprompt
 ```
 
 ## Customization
@@ -43,6 +43,8 @@ zplugin light hugoh/zsh-ssfprompt
 ### Left Prompt
 
 Uses the `PROMPT` variable. You can define your own if desired.
+
+The prompt character turns red when the last command failed.
 
 ### Right Prompt - Vi Mode Indicator + VCS Status Asynchronous Rendering
 
@@ -60,7 +62,7 @@ zstyle ':prompt:ssfprompt' vi-mode off
 
 Uses `prompt_ssfprompt_vcs_status` to display VCS status.
 
-You can also override the Git status function to your liking by overriding `prompt_ssfprompt_vcs_status`.
+You can also override the Git status function to your liking by overriding `prompt_ssfprompt_vcs_status`, either before or after loading the prompt.
 
 ##### Using Starship
 
@@ -120,3 +122,11 @@ To use [posh-git-sh](https://github.com/lyze/posh-git-sh):
 ```sh
 prompt_ssfprompt_vcs_status() { __posh_git_echo }
 ```
+
+## Development
+
+```sh
+mise run test
+```
+
+The tests need `zsh` and `git`. Tests of the real asynchronous worker also need zsh-async, and are skipped without it; set `ZSH_ASYNC_DIR` to the directory containing its `async` or `async.zsh` file if it isn't found.
