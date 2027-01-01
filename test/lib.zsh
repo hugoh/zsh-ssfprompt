@@ -48,6 +48,25 @@ $1
 
 send() { zpty -w -n shell "$1"; pause "${2:-0.3}" }
 
+# Types $1 and sets REPLY to what the terminal receives, with escapes visible.
+capture() {
+  local chunk output=
+  local -F deadline=$(( EPOCHREALTIME + ${2:-0.6} ))
+  drain
+  zpty -w -n shell "$1"
+  while (( EPOCHREALTIME < deadline )); do
+    if zpty -r -t shell chunk 2>/dev/null; then
+      output+=$chunk
+    else
+      sleep 0.02
+    fi
+  done
+  REPLY=${(V)output}
+}
+
+assert_contains() { assert_eq "$1" "$([[ $2 == *"$3"* ]] && print found)" found }
+assert_lacks() { assert_eq "$1" "$([[ $2 == *"$3"* ]] && print found)" "" }
+
 # Evaluates $1 in the shell under test and sets REPLY to its output.
 # Output goes through a file so terminal escapes can't confuse the assertions.
 ask() {
