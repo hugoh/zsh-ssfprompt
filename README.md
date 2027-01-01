@@ -124,6 +124,10 @@ To use [posh-git-sh](https://github.com/lyze/posh-git-sh):
 prompt_ssfprompt_vcs_status() { __posh_git_echo }
 ```
 
+## Versioning
+
+Releases follow [semantic versioning](https://semver.org/). Overriding `prompt_ssfprompt_vcs_status`, the `:prompt:ssfprompt` zstyles and the minimum zsh version are covered; other functions and variables are internal.
+
 ## Development
 
 ```sh

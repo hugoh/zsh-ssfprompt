@@ -6,6 +6,16 @@ on:
     branches:
       - master
   pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release exactly this version, e.g. 2.0.0-rc.1; a suffix makes it a pre-release, allowed from any branch
+        type: string
+        default: ""
+      dry_run:
+        description: Work out the version and build without releasing
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -17,19 +27,19 @@ concurrency:
 jobs:
   hk:
     uses: hugoh/gh-workflows/.github/workflows/hk.yml@c5403d877306a7a5900786c61f2a9be50347ab08 # v1.58.2
+    permissions:
+      contents: read
+      packages: read
+      statuses: write
     with:
       apt-packages: zsh
       pre-hk: >-
         git clone -q https://github.com/mafredri/zsh-async "$RUNNER_TEMP/zsh-async"
         && git -C "$RUNNER_TEMP/zsh-async" checkout -q a66d76f8404bd9e7a26037640e6c892cf5871ff4
         && echo "ZSH_ASYNC_DIR=$RUNNER_TEMP/zsh-async" >> "$GITHUB_ENV"
-    permissions:
-      contents: read
-      packages: read
-      statuses: write
 
-  # The single required status check.
-  # Every job that must pass before merging goes in `needs`;
+  # The single required status check, and all that a release or deploy waits for.
+  # Every job that must pass before merging, releasing or deploying goes in `needs`;
   # jobs that only run after it are downstream and must not be listed here.
   # hk's `ci` profile already runs the repo's tests.
   ci-gate:
@@ -42,3 +52,15 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
+
+  release:
+    needs: ci-gate
+    if: github.event_name != 'pull_request'
+    uses: hugoh/gh-workflows/.github/workflows/release.yml@c5403d877306a7a5900786c61f2a9be50347ab08 # v1.58.2
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    with:
+      version: ${{ inputs.version || '' }}
+      dry-run: ${{ inputs.dry_run || false }}
