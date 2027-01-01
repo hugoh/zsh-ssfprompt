@@ -1,0 +1,18 @@
+---
+name: semantic-pr
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-caller-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semantic-pr:
+    uses: hugoh/gh-workflows/.github/workflows/semantic-pr.yml@c5403d877306a7a5900786c61f2a9be50347ab08 # v1.58.2
+    permissions:
+      pull-requests: read
