@@ -1,6 +1,6 @@
-amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
-import "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Builtins.pkl"
-import "package://github.com/hugoh/hk-config/releases/download/v3.8.1/hk-config@3.8.1#/base.pkl" as Base
+amends "package://github.com/jdx/hk/releases/download/v2.20.0/hk@2.20.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.20.0/hk@2.20.0#/Builtins.pkl"
+import "package://github.com/hugoh/hk-config/releases/download/v3.9.0/hk-config@3.9.0#/base.pkl" as Base
 
 min_hk_version = Base.min_hk_version
 

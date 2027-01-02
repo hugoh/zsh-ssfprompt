@@ -1,0 +1,7 @@
+profile: default
+rules:
+  # Off in the default profile. Replaces ghalint's workflow_secrets and
+  # job_secrets policies.
+  workflow-secret-scope:
+    level: error
+    job-level: true
